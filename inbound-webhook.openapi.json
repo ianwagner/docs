@@ -1,0 +1,333 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Campfire Inbound Integration Webhook",
+    "version": "1.0.0",
+    "description": "Inbound webhook for creating an ad group and linked request in Campfire."
+  },
+  "servers": [
+    {
+      "url": "https://campfire.studiotak.co",
+      "description": "Production"
+    }
+  ],
+  "paths": {
+    "/api/integrations/{id}/webhook": {
+      "post": {
+        "operationId": "createInboundIntake",
+        "summary": "Submit inbound intake payload",
+        "description": "Accepts intake payloads from external systems. Authentication may be provided with `x-api-key`, `x-integration-api-key`, or `Authorization: Bearer <token>`.",
+        "tags": [
+          "Inbound Webhook"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Integration ID provided by the Campfire team during onboarding.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "xApiKey": []
+          },
+          {
+            "xIntegrationApiKey": []
+          },
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/IntakePayload"
+                  },
+                  {
+                    "$ref": "#/components/schemas/WrappedIntakePayload"
+                  }
+                ]
+              },
+              "examples": {
+                "directPayload": {
+                  "summary": "Direct payload",
+                  "value": {
+                    "brandCode": "BRAND123",
+                    "title": "Spring campaign intake",
+                    "products": [
+                      {
+                        "product": "Widget A",
+                        "pdpUrl": "https://example.com/products/widget-a",
+                        "stillCount": 2,
+                        "motionCount": 1,
+                        "note": "Focus on lifestyle stills."
+                      }
+                    ]
+                  }
+                },
+                "wrappedPayload": {
+                  "summary": "Wrapped payload under intake",
+                  "value": {
+                    "intake": {
+                      "storeId": "STORE-001",
+                      "title": "Spring campaign intake",
+                      "note": "Prioritize static variants first.",
+                      "inspiration": "Use spring seasonal visual language.",
+                      "month": "2026-03",
+                      "products": [
+                        {
+                          "product": "Widget A",
+                          "pdpUrl": "https://example.com/products/widget-a",
+                          "stillCount": 2,
+                          "motionCount": 1
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Intake accepted and records created.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IntakeAcceptedResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error (for example missing brandCode/storeId mapping or title).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid or missing API key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Inbound API key not configured for integration.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Integration not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method not allowed (only POST).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "xApiKey": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "x-api-key"
+      },
+      "xIntegrationApiKey": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "x-integration-api-key"
+      },
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer"
+      }
+    },
+    "schemas": {
+      "IntakeProduct": {
+        "type": "object",
+        "description": "Product row for intake planning.",
+        "properties": {
+          "product": {
+            "type": "string"
+          },
+          "pdpUrl": {
+            "type": "string",
+            "format": "uri"
+          },
+          "stillCount": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "motionCount": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "note": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": true
+      },
+      "IntakePayload": {
+        "type": "object",
+        "description": "Intake payload accepted at the top level.",
+        "properties": {
+          "brandCode": {
+            "type": "string"
+          },
+          "storeId": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string",
+            "description": "Optional. Defaults to `${brandCode}_${MONTH}` (example `BRND_MARCH`) when omitted."
+          },
+          "note": {
+            "type": "string"
+          },
+          "inspiration": {
+            "type": "string"
+          },
+          "month": {
+            "type": "string",
+            "description": "YYYY-MM. Used for ad-group month tag and fallback title month token when title is omitted."
+          },
+          "numAds": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "quantity": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "products": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/IntakeProduct"
+            }
+          }
+        },
+        "additionalProperties": true
+      },
+      "WrappedIntakePayload": {
+        "type": "object",
+        "required": [
+          "intake"
+        ],
+        "properties": {
+          "intake": {
+            "$ref": "#/components/schemas/IntakePayload"
+          }
+        },
+        "additionalProperties": true
+      },
+      "IntakeAcceptedResponse": {
+        "type": "object",
+        "required": [
+          "message",
+          "integrationId",
+          "integrationPath",
+          "adGroupId",
+          "requestId",
+          "brandCode",
+          "productsReceived",
+          "totalAdsRequested",
+          "receivedAt"
+        ],
+        "properties": {
+          "message": {
+            "type": "string",
+            "example": "Intake received."
+          },
+          "integrationId": {
+            "type": "string"
+          },
+          "integrationPath": {
+            "type": "string",
+            "example": "integrations/acme"
+          },
+          "adGroupId": {
+            "type": "string"
+          },
+          "requestId": {
+            "type": "string"
+          },
+          "brandCode": {
+            "type": "string"
+          },
+          "storeId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "productsReceived": {
+            "type": "integer"
+          },
+          "totalAdsRequested": {
+            "type": "integer"
+          },
+          "month": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "YYYY-MM month tag assigned to the ad group."
+          },
+          "receivedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "ErrorResponse": {
+        "type": "object",
+        "required": [
+          "error"
+        ],
+        "properties": {
+          "error": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}
